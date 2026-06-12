@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Orders - Smart SaaS</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        .status-btn {
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            border: none;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: capitalize;
+        }
+        
+        .status-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        
+        .status-pending {
+            background: #fef3c7;
+            color: #92400e;
+        }
+        
+        .status-completed {
+            background: #d1fae5;
+            color: #065f46;
+        }
+        
+        .status-cancelled {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+        
+        .status-processing {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+        
+        .status-shipped {
+            background: #ede9fe;
+            color: #5b21b6;
+        }
+        
+        .status-delivered {
+            background: #d1fae5;
+            color: #065f46;
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard-container">
+        <aside class="sidebar">
+            <div class="logo">
+                <i class="fas fa-chart-line"></i>
+                <span>SmartSaaS</span>
+            </div>
+            <nav>
+                <a href="{{ url_for('dashboard') }}"><i class="fas fa-home"></i> Dashboard</a>
+                <a href="{{ url_for('users') }}"><i class="fas fa-users"></i> Users</a>
+                <a href="{{ url_for('orders') }}" class="active"><i class="fas fa-shopping-cart"></i> Orders</a>
+                <a href="{{ url_for('analytics') }}"><i class="fas fa-chart-bar"></i> Analytics</a>
+                <a href="{{ url_for('settings') }}"><i class="fas fa-cog"></i> Settings</a>
+            </nav>
+            <div class="sidebar-footer">
+                <a href="{{ url_for('logout') }}"><i class="fas fa-sign-out-alt"></i> Logout</a>
+            </div>
+        </aside>
+        
+        <main class="main-content">
+            <header>
+                <h1>Orders Management</h1>
+                <div class="user-info">
+                    <span>Welcome, {{ username }}</span>
+                </div>
+            </header>
+            
+            <!-- Add Order Form -->
+            <div class="dashboard-card">
+                <div class="card-header">
+                    <h3><i class="fas fa-plus"></i> Add New Order</h3>
+                </div>
+                
+                {% if error %}
+                <div class="alert alert-danger">{{ error }}</div>
+                {% endif %}
+                
+                <form method="POST" action="{{ url_for('orders') }}" class="form-row">
+                    <div class="form-group">
+                        <label>Customer Name</label>
+                        <input type="text" name="customer" placeholder="Enter customer name" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Amount (₹)</label>
+                        <input type="number" name="amount" step="0.01" placeholder="0.00" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Status</label>
+                        <select name="status">
+                            <option value="pending">Pending</option>
+                            <option value="processing">Processing</option>
+                            <option value="shipped">Shipped</option>
+                            <option value="delivered">Delivered</option>
+                            <option value="completed">Completed</option>
+                            <option value="cancelled">Cancelled</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>&nbsp;</label>
+                        <button type="submit" class="btn btn-primary"><i class="fas fa-plus"></i> Add Order</button>
+                    </div>
+                </form>
+            </div>
+            
+            <!-- Orders List -->
+            <div class="dashboard-card">
+                <div class="card-header">
+                    <h3><i class="fas fa-list"></i> All Orders</h3>
+                    <span class="badge badge-info">{{ orders|length }} Total</span>
+                </div>
+                
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Order ID</th>
+                                <th>Customer</th>
+                                <th>Amount</th>
+                                <th>Status</th>
+                                <th>Date</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for order in orders %}
+                            <tr>
+                                <td>#{{ order._id[:8] }}</td>
+                                <td>{{ order.customer }}</td>
+                                <td>₹{{ "%.2f"|format(order.amount) }}</td>
+                                <td>
+                                    <button 
+                                        class="status-btn status-{{ order.status }}" 
+                                        onclick="updateStatus('{{ order._id }}', '{{ order.status }}')"
+                                        title="Click to upgrade status">
+                                        {{ order.status }}
+                                    </button>
+                                </td>
+                                <td>{{ order.created_at.strftime('%b %d, %Y') if order.created_at else 'N/A' }}</td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="5" class="text-center">No orders yet</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+    
+    <script>
+        const statusFlow = {
+            'pending': 'processing',
+            'processing': 'shipped',
+            'shipped': 'delivered',
+            'delivered': 'completed',
+            'completed': 'completed',
+            'cancelled': 'pending'
+        };
+        
+        function updateStatus(orderId, currentStatus) {
+            const newStatus = statusFlow[currentStatus];
+            
+            if (newStatus === currentStatus) {
+                alert('This order is already ' + currentStatus + '!');
+                return;
+            }
+            
+            if (confirm('Upgrade status from "' + currentStatus + '" to "' + newStatus + '"?')) {
+                fetch('/api/order/update-status', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        order_id: orderId,
+                        status: newStatus
+                    })
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        location.reload();
+                    } else {
+                        alert('Error: ' + data.error);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('Failed to update status');
+                });
+            }
+        }
+    </script>
+</body>
+</html>

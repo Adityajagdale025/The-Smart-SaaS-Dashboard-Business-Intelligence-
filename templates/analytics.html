@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analytics - Smart SaaS</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .chart-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1.5rem;
+            margin-top: 1.5rem;
+        }
+        .chart-card {
+            background: white;
+            border-radius: 16px;
+            padding: 1.5rem;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+        }
+        .chart-card.full-width {
+            grid-column: span 2;
+        }
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+        .chart-header h3 {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #1f2937;
+        }
+        .year-selector {
+            padding: 0.5rem 1rem;
+            border: 2px solid #e5e7eb;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            cursor: pointer;
+        }
+        .chart-container {
+            height: 300px;
+        }
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+        .stat-box {
+            background: white;
+            border-radius: 16px;
+            padding: 1.5rem;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+        }
+        .stat-box i {
+            font-size: 2rem;
+            margin-bottom: 0.5rem;
+        }
+        .stat-box h2 {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #1f2937;
+        }
+        .stat-box p {
+            color: #6b7280;
+            font-size: 0.9rem;
+        }
+        .stat-blue i { color: #6366f1; }
+        .stat-green i { color: #10b981; }
+        .stat-purple i { color: #8b5cf6; }
+        .stat-orange i { color: #f59e0b; }
+        .no-data {
+            text-align: center;
+            color: #9ca3af;
+            padding: 3rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard-container">
+        <aside class="sidebar">
+            <div class="logo">
+                <i class="fas fa-chart-line"></i>
+                <span>SmartSaaS</span>
+            </div>
+            <nav>
+                <a href="{{ url_for('dashboard') }}"><i class="fas fa-home"></i> Dashboard</a>
+                <a href="{{ url_for('users') }}"><i class="fas fa-users"></i> Users</a>
+                <a href="{{ url_for('orders') }}"><i class="fas fa-shopping-cart"></i> Orders</a>
+                <a href="{{ url_for('analytics') }}" class="active"><i class="fas fa-chart-bar"></i> Analytics</a>
+                <a href="{{ url_for('settings') }}"><i class="fas fa-cog"></i> Settings</a>
+            </nav>
+            <div class="sidebar-footer">
+                <a href="{{ url_for('logout') }}"><i class="fas fa-sign-out-alt"></i> Logout</a>
+            </div>
+        </aside>
+        
+        <main class="main-content">
+            <header>
+                <h1>Analytics Overview</h1>
+                <div class="user-info">
+                    <span>Welcome, {{ username }}</span>
+                </div>
+            </header>
+            
+            <!-- Summary Stats -->
+            <div class="stats-row">
+                <div class="stat-box stat-blue">
+                    <i class="fas fa-users"></i>
+                    <h2>{{ total_users }}</h2>
+                    <p>Total Users</p>
+                </div>
+                <div class="stat-box stat-green">
+                    <i class="fas fa-shopping-cart"></i>
+                    <h2>{{ total_orders }}</h2>
+                    <p>Total Orders</p>
+                </div>
+                <div class="stat-box stat-purple">
+                    <i class="fas fa-rupee-sign"></i>
+                    <h2>₹{{ "%.0f"|format(total_sales) }}</h2>
+                    <p>Total Sales</p>
+                </div>
+                <div class="stat-box stat-orange">
+                    <i class="fas fa-chart-line"></i>
+                    <h2>₹{{ "%.0f"|format(avg_order_value) if avg_order_value else 0 }}</h2>
+                    <p>Avg Order Value</p>
+                </div>
+            </div>
+            
+            <!-- Charts Grid -->
+            <div class="chart-grid">
+                <!-- Monthly Orders Chart -->
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <h3><i class="fas fa-shopping-cart"></i> Monthly Orders</h3>
+                        <select class="year-selector" id="ordersYearSelector" onchange="updateCharts()">
+                            {% for year in available_years %}
+                            <option value="{{ year }}" {% if year == current_year %}selected{% endif %}>{{ year }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="monthlyOrdersChart"></canvas>
+                    </div>
+                </div>
+                
+                <!-- Monthly Sales Chart -->
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <h3><i class="fas fa-rupee-sign"></i> Monthly Sales</h3>
+                        <select class="year-selector" id="salesYearSelector" onchange="updateCharts()">
+                            {% for year in available_years %}
+                            <option value="{{ year }}" {% if year == current_year %}selected{% endif %}>{{ year }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="monthlySalesChart"></canvas>
+                    </div>
+                </div>
+                
+                <!-- Yearly Orders Chart -->
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <h3><i class="fas fa-calendar-alt"></i> Yearly Orders</h3>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="yearlyOrdersChart"></canvas>
+                    </div>
+                </div>
+                
+                <!-- Yearly Sales Chart -->
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <h3><i class="fas fa-rupee-sign"></i> Yearly Sales</h3>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="yearlySalesChart"></canvas>
+                    </div>
+                </div>
+                
+                <!-- Combined Trend (Full Width) -->
+                <div class="chart-card full-width">
+                    <div class="chart-header">
+                        <h3><i class="fas fa-chart-area"></i> Orders vs Sales Trend (All Time)</h3>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="combinedTrendChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+    
+    <script>
+        // Data from server
+        const monthlyOrdersData = {{ monthly_orders_data|tojson|default('[]') }};
+        const monthlySalesData = {{ monthly_sales_data|tojson|default('[]') }};
+        const yearlyOrdersData = {{ yearly_orders_data|tojson|default('[]') }};
+        const yearlySalesData = {{ yearly_sales_data|tojson|default('[]') }};
+        const allTimeData = {{ all_time_data|tojson|default('[]') }};
+        
+        const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        
+        let monthlyOrdersChart, monthlySalesChart, yearlyOrdersChart, yearlySalesChart, combinedTrendChart;
+        
+        function initCharts() {
+            const selectedYear = document.getElementById('ordersYearSelector').value;
+            
+            // Filter data for selected year
+            const yearOrders = monthlyOrdersData.filter(d => d.year == selectedYear);
+            const yearSales = monthlySalesData.filter(d => d.year == selectedYear);
+            
+            const ordersCounts = new Array(12).fill(0);
+            const salesAmounts = new Array(12).fill(0);
+            
+            yearOrders.forEach(d => { ordersCounts[d.month - 1] = d.count; });
+            yearSales.forEach(d => { salesAmounts[d.month - 1] = d.sales; });
+            
+            // Check if we have any data
+            const hasOrderData = ordersCounts.some(v => v > 0);
+            const hasSalesData = salesAmounts.some(v => v > 0);
+            
+            // Monthly Orders Chart
+            const ctx1 = document.getElementById('monthlyOrdersChart').getContext('2d');
+            if (monthlyOrdersChart) monthlyOrdersChart.destroy();
+            
+            if (!hasOrderData && monthlyOrdersData.length === 0) {
+                // Show empty state
+                ctx1.canvas.parentElement.innerHTML = '<div class="no-data"><i class="fas fa-chart-bar" style="font-size:3rem;margin-bottom:1rem;"></i><p>No order data available.<br>Add some orders to see the chart!</p></div>';
+            } else {
+                monthlyOrdersChart = new Chart(ctx1, {
+                    type: 'bar',
+                    data: {
+                        labels: monthNames,
+                        datasets: [{
+                            label: 'Orders',
+                            data: ordersCounts,
+                            backgroundColor: 'rgba(99, 102, 241, 0.8)',
+                            borderColor: '#6366f1',
+                            borderWidth: 2,
+                            borderRadius: 8
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            y: { beginAtZero: true, grid: { color: '#f3f4f6' }, ticks: { stepSize: 1 } },
+                            x: { grid: { display: false } }
+                        }
+                    }
+                });
+            }
+            
+            // Monthly Sales Chart
+            const ctx2 = document.getElementById('monthlySalesChart').getContext('2d');
+            if (monthlySalesChart) monthlySalesChart.destroy();
+            
+            if (!hasSalesData && monthlySalesData.length === 0) {
+                ctx2.canvas.parentElement.innerHTML = '<div class="no-data"><i class="fas fa-chart-line" style="font-size:3rem;margin-bottom:1rem;"></i><p>No sales data available.<br>Add some orders to see the chart!</p></div>';
+            } else {
+                monthlySalesChart = new Chart(ctx2, {
+                    type: 'line',
+                    data: {
+                        labels: monthNames,
+                        datasets: [{
+                            label: 'Sales (₹)',
+                            data: salesAmounts,
+                            borderColor: '#10b981',
+                            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                            fill: true,
+                            tension: 0.4,
+                            pointRadius: 5,
+                            pointBackgroundColor: '#10b981'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            y: { beginAtZero: true, grid: { color: '#f3f4f6' } },
+                            x: { grid: { display: false } }
+                        }
+                    }
+                });
+            }
+            
+            // Yearly Orders Chart
+            const ctx3 = document.getElementById('yearlyOrdersChart').getContext('2d');
+            if (yearlyOrdersChart) yearlyOrdersChart.destroy();
+            
+            if (yearlyOrdersData.length === 0) {
+                ctx3.canvas.parentElement.innerHTML = '<div class="no-data"><p>No yearly data yet</p></div>';
+            } else {
+                yearlyOrdersChart = new Chart(ctx3, {
+                    type: 'bar',
+                    data: {
+                        labels: yearlyOrdersData.map(d => d.year),
+                        datasets: [{
+                            label: 'Orders',
+                            data: yearlyOrdersData.map(d => d.count),
+                            backgroundColor: 'rgba(139, 92, 246, 0.8)',
+                            borderColor: '#8b5cf6',
+                            borderWidth: 2,
+                            borderRadius: 8
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            y: { beginAtZero: true, grid: { color: '#f3f4f6' } },
+                            x: { grid: { display: false } }
+                        }
+                    }
+                });
+            }
+            
+            // Yearly Sales Chart
+            const ctx4 = document.getElementById('yearlySalesChart').getContext('2d');
+            if (yearlySalesChart) yearlySalesChart.destroy();
+            
+            if (yearlySalesData.length === 0) {
+                ctx4.canvas.parentElement.innerHTML = '<div class="no-data"><p>No yearly data yet</p></div>';
+            } else {
+                yearlySalesChart = new Chart(ctx4, {
+                    type: 'line',
+                    data: {
+                        labels: yearlySalesData.map(d => d.year),
+                        datasets: [{
+                            label: 'Sales (₹)',
+                            data: yearlySalesData.map(d => d.sales),
+                            borderColor: '#f59e0b',
+                            backgroundColor: 'rgba(245, 158, 11, 0.1)',
+                            fill: true,
+                            tension: 0.4,
+                            pointRadius: 5,
+                            pointBackgroundColor: '#f59e0b'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            y: { beginAtZero: true, grid: { color: '#f3f4f6' } },
+                            x: { grid: { display: false } }
+                        }
+                    }
+                });
+            }
+            
+            // Combined Trend Chart
+            const ctx5 = document.getElementById('combinedTrendChart').getContext('2d');
+            if (combinedTrendChart) combinedTrendChart.destroy();
+            
+            if (allTimeData.length === 0) {
+                ctx5.canvas.parentElement.innerHTML = '<div class="no-data"><p>No trend data yet</p></div>';
+            } else {
+                combinedTrendChart = new Chart(ctx5, {
+                    type: 'line',
+                    data: {
+                        labels: allTimeData.map(d => d.label),
+                        datasets: [
+                            {
+                                label: 'Orders',
+                                data: allTimeData.map(d => d.orders),
+                                borderColor: '#6366f1',
+                                backgroundColor: 'rgba(99, 102, 241, 0.1)',
+                                fill: true,
+                                tension: 0.4,
+                                yAxisID: 'y'
+                            },
+                            {
+                                label: 'Sales (₹)',
+                                data: allTimeData.map(d => d.sales),
+                                borderColor: '#10b981',
+                                backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                                fill: true,
+                                tension: 0.4,
+                                yAxisID: 'y1'
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: { mode: 'index', intersect: false },
+                        scales: {
+                            y: {
+                                type: 'linear',
+                                display: true,
+                                position: 'left',
+                                grid: { color: '#f3f4f6' },
+                                title: { display: true, text: 'Orders' }
+                            },
+                            y1: {
+                                type: 'linear',
+                                display: true,
+                                position: 'right',
+                                grid: { drawOnChartArea: false },
+                                title: { display: true, text: 'Sales (₹)' }
+                            },
+                            x: { grid: { display: false } }
+                        }
+                    }
+                });
+            }
+        }
+        
+        function updateCharts() {
+            initCharts();
+        }
+        
+        // Initialize on load
+        document.addEventListener('DOMContentLoaded', initCharts);
+    </script>
+</body>
+</html>

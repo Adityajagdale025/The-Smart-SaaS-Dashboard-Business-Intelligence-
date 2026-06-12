@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Smart SaaS{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+    <aside class="sidebar">
+        <div class="logo">
+            <i class="fas fa-chart-line"></i>
+            <span>SmartSaaS</span>
+        </div>
+        <nav>
+            <a href="{{ url_for('dashboard') }}" class="active"><i class="fas fa-home"></i> Dashboard</a>
+            <a href="{{ url_for('users') }}"><i class="fas fa-users"></i> Users</a>
+            <a href="{{ url_for('orders') }}"><i class="fas fa-shopping-cart"></i> Orders</a>
+            <a href="{{ url_for('analytics') }}"><i class="fas fa-chart-bar"></i> Analytics</a>
+            <a href="{{ url_for('settings') }}"><i class="fas fa-cog"></i> Settings</a>
+        </nav>
+        <div class="sidebar-footer">
+            <a href="{{ url_for('logout') }}"><i class="fas fa-sign-out-alt"></i> Logout</a>
+        </div>
+    </aside>
+    
+    <main class="main-content">
+        <header>
+            <h1>Dashboard Overview</h1>
+            <div class="user-info">
+                <span>Welcome, {{ username }}</span>
+            </div>
+        </header>
+        
+        <div class="stats-grid">
+            <div class="stat-card">
+                <i class="fas fa-users"></i>
+                <div>
+                    <h3 id="totalUsers">{{ total_users }}</h3>
+                    <p>Total Users</p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <i class="fas fa-shopping-cart"></i>
+                <div>
+                    <h3 id="totalOrders">{{ total_orders }}</h3>
+                    <p>Total Orders</p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <i class="fas fa-dollar-sign"></i>
+                <div>
+                    <h3 id="totalSales">₹{{ "%.2f"|format(total_sales) }}</h3>
+                    <p>Total Sales</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="recent-orders">
+            <h2>Recent Orders</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Amount</th>
+                        <th>Status</th>
+                        <th>Date</th>
+                    </tr>
+                </thead>
+                <tbody id="ordersTable">
+                    {% for order in recent_orders %}
+                    <tr>
+                        <td>#{{ order._id[:8] }}</td>
+                        <td>₹{{ "%.2f"|format(order.amount) }}</td>
+                        <td><span class="badge">{{ order.status }}</span></td>
+                        <td>{{ order.created_at.strftime('%b %d, %Y') if order.created_at else 'N/A' }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="4" style="text-align:center;color:#999;">No orders yet</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </main>
+</div>
+{% endblock %}
